@@ -33,6 +33,7 @@ class Bot:
         admin_chat: int | None = None,
         autoconfirm: float = 3.0,
         now: Callable[[], datetime] = _now,
+        channel=None,
     ):
         self.api, self.cat, self.store = api, cat, store
         self.admin_chat = admin_chat
@@ -40,6 +41,7 @@ class Bot:
         self.now = now
         self.html = render(cat)
         self.tasks: set[asyncio.Task] = set()
+        self.channel = channel  # режим «канал-витрина», None — выключен
 
     async def on_update(self, upd: dict) -> None:
         if "widget_query" in upd:
@@ -53,6 +55,10 @@ class Bot:
         chat = msg["chat"]
         if not (msg.get("text") or "").startswith("/start"):
             return
+        payload = msg["text"].partition(" ")[2].strip()
+        if self.channel is not None and chat["type"] == "private" and payload:
+            if await self.channel.on_start(chat["id"], msg.get("from") or {}, payload):
+                return
         if chat["type"] != "private":  # в бою виджеты пока только в личке
             await self.api("sendMessage", chat_id=chat["id"], text="Записаться можно в личном чате с ботом.")
             return
@@ -131,6 +137,11 @@ class Bot:
         return True
 
     async def on_callback(self, cb: dict) -> None:
+        if self.channel is not None:
+            said = await self.channel.on_callback(cb)
+            if said is not None:
+                await self.api("answerCallbackQuery", callback_query_id=cb["id"], **said)
+                return
         msg = cb.get("message") or {}
         action, _, key = (cb.get("data") or "").partition("|")
         if self.admin_chat is None or msg.get("chat", {}).get("id") != self.admin_chat or action not in ("ok", "no"):
@@ -154,7 +165,11 @@ class Bot:
     async def run(self) -> None:
         me = await self.api("getMe")
         mode = "set" if self.admin_chat is not None else "none (autoconfirm)"
-        log.info("started @%s admin_chat=%s", me.get("username"), mode)
+        log.info("started @%s admin_chat=%s channel=%s", me.get("username"), mode, self.channel is not None)
+        if self.channel is not None:
+            self.channel.bot_username = self.channel.bot_username or me.get("username", "")
+            task = asyncio.create_task(self.channel.run())
+            self.tasks.add(task)
         offset = 0
         while True:
             try:

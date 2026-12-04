@@ -5,3 +5,4 @@ data/bookings.json
 data/*.tmp
 build/
 runlogs/
+data/channel_state.json
