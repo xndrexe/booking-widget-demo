@@ -26,14 +26,16 @@ DAY = "1205"
 
 CSS = """
 body{margin:0;background:#d9e3ea;font:15px/1.4 -apple-system,'Segoe UI',Roboto,sans-serif;color:#000}
-.sheet{width:420px;padding:16px}
+.sheet{box-sizing:border-box;width:100%;max-width:452px;padding:16px}
 .head{background:#fff;border-radius:10px;padding:10px 14px;margin-bottom:12px}
 .head b{display:block}.head span{color:#707579;font-size:13px}
 .post{background:#fff;border-radius:12px 12px 12px 4px;padding:10px 14px;white-space:pre-wrap}
 .kb{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:4px}
-.kb div{background:rgba(0,0,0,.28);color:#fff;border-radius:8px;text-align:center;padding:9px 4px;font-weight:500}
+.kb div{box-sizing:border-box;min-height:44px;background:#506578;color:#fff;border-radius:8px;
+display:grid;place-content:center;text-align:center;padding:6px 4px;font-weight:500}
+.kb div.url{display:flex;align-items:center;justify-content:center;gap:3px}
 .kb div.url::after{content:' ↗';font-size:11px;opacity:.8}
-.note{color:#707579;font-size:12px;margin-top:10px;text-align:center}
+.note{color:#435361;font-size:12px;margin-top:10px;text-align:center}
 """
 
 
@@ -47,10 +49,12 @@ def page(offer: Offer, store: ChannelStore, label: str) -> str:
         for b in row
     )
     return (
-        f"<!doctype html><meta charset=utf-8><style>{CSS}</style><div class=sheet>"
+        '<!doctype html><html lang="ru"><meta charset=utf-8>'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"<style>{CSS}</style><div class=sheet>"
         "<div class=head><b>Запись — демо</b><span>канал · пост публикует бот</span></div>"
         f"<div class=post>{text}</div><div class=kb>{buttons}</div>"
-        f"<div class=note>{H.escape(label)} · макет из логики бота, не снимок Telegram</div></div>"
+        f"<div class=note>{H.escape(label)} · в живом Telegram не проверено</div></div>"
     )
 
 
@@ -61,7 +65,7 @@ def main() -> int:
     with tempfile.TemporaryDirectory() as tmp, sync_playwright() as pw:
         store = ChannelStore(Path(tmp) / "ch.json")
         browser = pw.chromium.launch()
-        p = browser.new_page(device_scale_factor=2)
+        p = browser.new_page(viewport={"width": 390, "height": 844}, device_scale_factor=2)
         for name, label in (("channel-before", "до записи"), ("channel-after", "после записи на 11:00")):
             if name == "channel-after":
                 store.book(DAY, "1100", {"id": 42, "first_name": "Ира"})
